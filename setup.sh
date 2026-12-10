@@ -620,6 +620,58 @@ installRosTools() {
     esac
 }
 
+## fzf file picker (github.com/Manos-G/fzf-file-picker, private): fzf in a
+## Yakuake-styled kitty window as the desktop's file picker, through
+## xdg-desktop-portal-termfilechooser (built from source by its install.sh).
+## On upgrade it only pulls the repo; if it was switched off with `picker off`
+## it stays off.
+installFzfPicker() {
+    if [ -z "${DISPLAY}${WAYLAND_DISPLAY}" ] || [ ! -d /usr/share/xdg-desktop-portal ]; then
+        echo "No desktop / xdg-desktop-portal, skipping fzf file picker"
+        return
+    fi
+    USER_HOME=$(getent passwd "${SUDO_USER:-$USER}" | cut -d: -f6)
+    PICKER_DIR="$USER_HOME/repos/fzf-file-picker"
+    PORTAL_CONF="$USER_HOME/.config/xdg-desktop-portal/$(echo "${XDG_CURRENT_DESKTOP:-kde}" | tr '[:upper:]' '[:lower:]' | cut -d: -f1)-portals.conf"
+
+    if [ -d "$PICKER_DIR/.git" ]; then
+        git -C "$PICKER_DIR" pull --ff-only -q || echo "${YELLOW}Could not update $PICKER_DIR${RC}"
+        if [ "$UPGRADE" -eq 1 ] && [ "$(readlink -f "$PORTAL_CONF")" != "$(readlink -f "$PICKER_DIR/kde-portals.conf")" ]; then
+            echo "fzf file picker is off, leaving it off (use 'picker on' to enable)"
+            return
+        fi
+    else
+        mkdir -p "$USER_HOME/repos"
+        git clone git@github.com:Manos-G/fzf-file-picker.git "$PICKER_DIR" || {
+            echo "${RED}Could not clone fzf-file-picker, skipping${RC}"
+            return
+        }
+    fi
+
+    ## Packages: runtime tools, plus build tools if termfilechooser isn't installed yet.
+    PICKER_PKGS="kitty fd-find kdialog"
+    if [ ! -x /usr/local/libexec/xdg-desktop-portal-termfilechooser ] && [ ! -x /usr/libexec/xdg-desktop-portal-termfilechooser ]; then
+        PICKER_PKGS="$PICKER_PKGS build-essential meson ninja-build pkg-config libinih-dev libsystemd-dev scdoc"
+    fi
+    case "$PACKAGER" in
+        apt|nala)
+            MISSING=""
+            for pkg in $PICKER_PKGS; do
+                dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" || MISSING="$MISSING $pkg"
+            done
+            if [ -n "$MISSING" ]; then
+                echo "${YELLOW}Installing for the fzf file picker:${MISSING}${RC}"
+                ${SUDO_CMD} ${PACKAGER} install -y $MISSING || true
+            fi
+            ;;
+        *)
+            echo "${YELLOW}fzf file picker: install these yourself if missing: $PICKER_PKGS${RC}"
+            ;;
+    esac
+
+    "$PICKER_DIR/install.sh" || echo "${RED}fzf file picker install failed; run $PICKER_DIR/install.sh to see why${RC}"
+}
+
 create_fastfetch_config() {
     ## Get the correct user home directory.
     USER_HOME=$(getent passwd "${SUDO_USER:-$USER}" | cut -d: -f6)
@@ -714,6 +766,7 @@ install_additional_dependencies
 installRosTools
 create_fastfetch_config
 installYakuakeConfig
+installFzfPicker
 
 if linkConfig; then
     if [ "$UPGRADE" -eq 1 ]; then

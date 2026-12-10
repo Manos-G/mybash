@@ -140,6 +140,7 @@ Falls back to plain `ls` (with equivalent flags) if `eza` is not installed.
 | `sha1 <file>` | SHA1 checksum |
 | `hb <file>` | Upload a file to a hastebin paste (function) |
 | `bash_upgrade` | Pull the latest mybash, install anything new (`packages.txt`, tools, fonts, config links) and reload the shell (function) |
+| `picker [on\|off\|status\|test\|edit]` | Switch the fzf file picker (the window apps open to pick files) on or off, check it, open a test window, or edit its script (function) |
 
 ## Git (`git.bash`, `git-setup.sh`)
 

@@ -350,6 +350,30 @@ yz() {
 	rm -f -- "$tmp"
 }
 
+# fzf file picker (~/repos/fzf-file-picker): the window apps open to pick files.
+# picker on|off|status|test|edit
+picker() {
+	local dir="${FZF_PICKER_DIR:-$HOME/repos/fzf-file-picker}"
+	local conf="$HOME/.config/xdg-desktop-portal/$(echo "${XDG_CURRENT_DESKTOP:-kde}" | tr '[:upper:]' '[:lower:]' | cut -d: -f1)-portals.conf"
+	case "${1:-status}" in
+		on) "$dir/install.sh" ;;
+		off) "$dir/uninstall.sh" ;;
+		status)
+			if [ "$(readlink -f "$conf")" = "$(readlink -f "$dir/kde-portals.conf")" ]; then
+				echo "fzf file picker: on"
+			else
+				echo "fzf file picker: off (desktop default)"
+			fi ;;
+		test)
+			gdbus call --session --dest org.freedesktop.portal.Desktop \
+				--object-path /org/freedesktop/portal/desktop \
+				--method org.freedesktop.portal.FileChooser.OpenFile "" "Picker test" "{}" >/dev/null &&
+				echo "Picker window opened." ;;
+		edit) ${EDITOR:-nano} "$dir/fzf-wrapper.sh" ;;
+		*) echo "usage: picker on|off|status|test|edit" ; return 1 ;;
+	esac
+}
+
 # GitHub Titus Additions
 
 gcom() {
